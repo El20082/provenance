@@ -231,6 +231,30 @@ export type DocOpenPayload = {
    * sources of a Jupyter notebook (`notebook-view.ts`).
    */
   view?: DocView;
+  /**
+   * A notebook's language, as Jupyter reports it: `metadata.language_info.name`,
+   * falling back to `metadata.kernelspec.language` (e.g. `python`, `R`,
+   * `julia`). Recorded verbatim; readers normalize case. Set only on notebook
+   * opens, and omitted when the notebook names no language. A kernel switch
+   * later in the session is a `doc.language` event.
+   *
+   * Per-cell overrides are not recorded: a cell magic (`%%R`, `%%sql`) is on
+   * the cell's first line, which is already in the log as source. Readers
+   * apply it, and fall back to Python when a notebook's language is unknown
+   * (logs from before this field existed).
+   */
+  language?: string;
+};
+
+/**
+ * A notebook's language changed during the session (the student switched
+ * kernels). Replaces the language from the notebook's `doc.open` for every
+ * later reader of that path.
+ */
+export type DocLanguagePayload = {
+  path: string;
+  /** The new language, or `null` when the new kernel reports none. */
+  language: string | null;
 };
 
 export type DocChangeDelta = {
@@ -630,6 +654,7 @@ export type EventKindMap = {
   'doc.change': DocChangePayload;
   'doc.save': DocSavePayload;
   'doc.close': DocClosePayload;
+  'doc.language': DocLanguagePayload;
   paste: PastePayload;
   'selection.change': SelectionChangePayload;
   'focus.change': FocusChangePayload;

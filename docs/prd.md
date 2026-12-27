@@ -148,6 +148,8 @@ Event types in v1:
 - `cell.execute` — one per cell run, emitted when the run ends: notebook path, `cell_id`, `source_sha256`, `execution_count` (or null), `started_t`, `status` (`ok` / `error` / `aborted`), `error_name` on error only (never the message), and up to 32 output digests (`output_type`, MIME types, byte size, sha256) plus the full `output_count`. Output content is never recorded; the digest form is defined in `log-core/src/cell-execute.ts`.
 - `cell.outputs_clear` — outputs cleared without a run: notebook path and `cell_ids`.
 
+**Notebook language (Jupyter recorder only).** On a notebook, `doc.open` also carries `language`: the notebook's language as Jupyter reports it (`metadata.language_info.name`, falling back to `metadata.kernelspec.language`), recorded verbatim and omitted when the notebook names none. A kernel switch emits `doc.language` with the notebook path and the new `language` (`null` when the new kernel reports none). `doc.language` is a floor event: no capture setting turns it off. Per-cell overrides (a `%%R` or `%%sql` cell magic on the first line) are not recorded separately, because the source already holds them; readers apply them, and read a notebook with no recorded language as Python.
+
 **§4.2.1 — Activation-time documents and initial content (recorder v1.1+)**
 
 VS Code's `onDidOpenTextDocument` only fires for files that open _after_ extension activation. Files that were already open when the extension started produce no `doc.open` event via the subscription. The recorder (v1.1+) addresses this by iterating `vscode.workspace.textDocuments` synchronously at activation and emitting a synthetic `doc.open` for each in-workspace file-scheme document.

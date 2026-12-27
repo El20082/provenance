@@ -1781,6 +1781,77 @@ function buildPeerObservedVectors(): unknown {
  * itself is the enforcement mechanism and there is no "off" to express.
  */
 /**
+ * A notebook's language (request 9, shape A): `DocOpenPayload.language` and the
+ * `doc.language` kernel-switch event. Canonical bytes and chain hashes only —
+ * neither has a computation to pin.
+ */
+function buildDocLanguageVectors(): unknown {
+  const languageCase = (
+    name: string,
+    note: string,
+    kind: string,
+    data: Record<string, unknown>,
+  ) => {
+    const envelope = { seq: 0, t: 0, wall: '2026-01-01T00:00:00.000Z', kind, data };
+    return {
+      name,
+      note,
+      data,
+      canonical_json: canonicalize(data),
+      envelope,
+      prev_hash: GENESIS_PREV_HASH,
+      hash: chainEntry(GENESIS_PREV_HASH, envelope as Parameters<typeof chainEntry>[1]).hash,
+    };
+  };
+  const sha = sha256Hex('{}');
+  return {
+    note:
+      "A notebook's language, so a reader can highlight each code cell. doc.open carries " +
+      'language on notebook opens (metadata.language_info.name, falling back to ' +
+      'metadata.kernelspec.language), verbatim; omitted when the notebook names none. A kernel ' +
+      'switch emits doc.language { path, language }, which replaces it for later readers of ' +
+      'that path. doc.language is a FLOOR kind: see capture-policy.json.',
+    cell_magic_note:
+      "Per-cell overrides (%%R, %%sql, %%bash on a cell's first line) are NOT recorded: the " +
+      'first line is already in the log as source, and readers apply it.',
+    null_note:
+      'doc.language uses an explicit null for a kernel that reports no language. It must be ' +
+      'emitted, not omitted: omitting it changes the canonical bytes and the chain hash.',
+    fallback_note:
+      'A notebook with no recorded language (every log from before this field) is read as Python.',
+    cases: [
+      languageCase('open_with_language', 'A notebook opened under an R kernel.', 'doc.open', {
+        path: 'hw1.ipynb',
+        sha256: sha,
+        line_count: 1,
+        content: '{}',
+        language: 'R',
+      }),
+      languageCase(
+        'open_without_language',
+        'A notebook naming no language: the field is omitted.',
+        'doc.open',
+        { path: 'hw1.ipynb', sha256: sha, line_count: 1, content: '{}' },
+      ),
+      languageCase(
+        'switch_to_language',
+        'The student switched to a Julia kernel.',
+        'doc.language',
+        {
+          path: 'hw1.ipynb',
+          language: 'julia',
+        },
+      ),
+      languageCase(
+        'switch_to_unknown',
+        'The new kernel reports no language: explicit null.',
+        'doc.language',
+        { path: 'hw1.ipynb', language: null },
+      ),
+    ],
+  };
+}
+/**
  * `cell.execute` / `cell.outputs_clear` (request 6). The digest is the one
  * computation in the payload, so it gets per-output cases; the two envelopes pin
  * the canonical form and chain hash of a whole event.
@@ -3281,6 +3352,9 @@ async function main(): Promise<void> {
 
   // --- 13b2. request 6 cell.execute / cell.outputs_clear: output digests ---
   writeJson(outDir, 'cell-execute.json', buildCellExecuteVectors());
+
+  // --- 13b3. request 9 notebook language: doc.open.language + doc.language ---
+  writeJson(outDir, 'doc-language.json', buildDocLanguageVectors());
 
   // --- 13c. §5.6 session.start capability reports (reader + VS Code writer) ---
   writeJson(outDir, 'session-capabilities.json', buildSessionCapabilityVectors());
